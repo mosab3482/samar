@@ -13,6 +13,8 @@
 ![React](https://img.shields.io/badge/React_19-61DAFB?logo=react&logoColor=black)
 ![TypeScript](https://img.shields.io/badge/TypeScript-3178C6?logo=typescript&logoColor=white)
 
+
+[![CI](https://github.com/mosab3482/yoyachat/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/mosab3482/yoyachat/actions/workflows/ci.yml)
 </div>
 
 > **My contribution:** I designed and built the **backend** (REST API, Socket.IO real-time layer, Redis presence, authentication) and fixed the frontend ↔ backend integration. The React frontend was pre-built.
@@ -136,6 +138,16 @@ Socket.IO events (`backend/socket/`):
 │   └── docker-compose.yaml
 └── frontend/              # React + Vite app (pre-built)
 ```
+
+## Tests
+
+```bash
+cd backend
+npm install
+npm test
+```
+
+Tests cover the JWT cookie middleware (missing, tampered, expired and orphaned tokens) and Connect ID generation. CI also builds the frontend.
 
 ## Author
 
