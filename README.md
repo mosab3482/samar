@@ -96,16 +96,34 @@ npm run dev              # http://localhost:5173
 
 ## API
 
+REST (all under `/api`, cookie-authenticated except register/login):
+
 | Method | Endpoint | Description |
 |---|---|---|
-| POST | `/auth/register` | Create account |
-| POST | `/auth/login` | Log in (sets HTTP-only cookie) |
-| POST | `/auth/logout` | Log out |
-| GET | `/auth/me` | Current user |
-| GET | `/conversations` | My conversations |
-| GET | `/messages/...` | Message history for a conversation |
+| POST | `/api/auth/register` | Create account |
+| POST | `/api/auth/login` | Log in (sets HTTP-only cookie) |
+| POST | `/api/auth/logout` | Log out |
+| GET | `/api/auth/me` | Current user |
+| GET | `/api/conversations` | My conversations |
+| GET | `/api/conversations/check-connect-code` | Validate a friend's Connect ID |
+| GET | `/api/conversations/:conversationId/messages` | Message history |
 
-Real-time events (presence, typing, new message, read state) are handled in `backend/socket/`.
+Socket.IO events (`backend/socket/`):
+
+| Client → server | Purpose |
+|---|---|
+| `conversation:request` | Send a friend request by Connect ID |
+| `conversation:send-message` | Send a message |
+| `conversation:typing` | Typing indicator |
+| `conversation:mark-as-read` | Reset unread counter |
+
+| Server → client | Purpose |
+|---|---|
+| `conversation:accept` | New conversation created |
+| `conversation:new-message` / `conversation:update-conversation` | Live message + conversation preview |
+| `conversation:update-unread-counts` | Unread badges |
+| `conversation:update-typing` | Friend is typing |
+| `conversation:online-status` | Friend came online / went offline |
 
 ## Project Structure
 
