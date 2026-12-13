@@ -1,72 +1,124 @@
-# YoyaChat 
+<div align="center">
 
-YoyaChat is a full-stack real-time chat application.
+# 💬 YoyaChat
 
-**Note:** I only developed and fixed the **backend** portion and the integration bugs. The frontend was pre-built.
+**Real-time chat with friend Connect IDs, live presence, typing indicators and unread badges.**
+
+[**Live demo →**](https://yoyachat.vercel.app)
+
+![Node.js](https://img.shields.io/badge/Node.js-339933?logo=nodedotjs&logoColor=white)
+![Socket.IO](https://img.shields.io/badge/Socket.IO-010101?logo=socketdotio&logoColor=white)
+![MongoDB](https://img.shields.io/badge/MongoDB-47A248?logo=mongodb&logoColor=white)
+![Redis](https://img.shields.io/badge/Redis-DC382D?logo=redis&logoColor=white)
+![React](https://img.shields.io/badge/React_19-61DAFB?logo=react&logoColor=black)
+![TypeScript](https://img.shields.io/badge/TypeScript-3178C6?logo=typescript&logoColor=white)
+
+</div>
+
+> **My contribution:** I designed and built the **backend** (REST API, Socket.IO real-time layer, Redis presence, authentication) and fixed the frontend ↔ backend integration. The React frontend was pre-built.
 
 ## Features
 
-*   **Real-time Messaging:** Chat instantly with friends using Socket.IO.
-*   **User Authentication:** Secure signup and login using JWT stored in HTTP-only cookies.
-*   **Friend Connections (Connect ID):** Add friends securely using a unique 6-digit Connect ID. No searching by email required.
-*   **Online Status:** See when your friends are online or offline in real-time.
-*   **Typing Indicators:** See when the other person is typing a message.
-*   **Unread Badges:** Keep track of unread messages in each conversation.
-*   **Persistent Sessions:** Redis is used to track active user sessions and socket connections reliably.
+- **Real-time messaging** over Socket.IO
+- **Secure auth** — signup/login with bcrypt-hashed passwords and a JWT stored in an **HTTP-only cookie**; the same token authenticates the WebSocket handshake
+- **Connect IDs** — add friends with a unique 6-digit code instead of searching by email (privacy-friendly)
+- **Online / offline presence** backed by Redis
+- **Typing indicators** and **unread-message badges**
+- Persistent conversations and message history in MongoDB
+
+## Architecture
+
+```mermaid
+flowchart LR
+    subgraph Client
+      UI[React + Vite<br/>Zustand · React Query]
+    end
+    UI -- REST + cookie --> API[Express API]
+    UI -- WebSocket --> IO[Socket.IO server]
+    API --> DB[(MongoDB<br/>users · friendships<br/>conversations · messages)]
+    IO --> DB
+    IO <--> R[(Redis<br/>presence & socket sessions)]
+```
+
+**Why Redis?** Socket IDs and online status are ephemeral and read on every connect/disconnect. Keeping them in Redis keeps presence fast and consistent without writing transient state to MongoDB.
 
 ## Tech Stack
 
-*   **Frontend:** React (Vite), TypeScript, Tailwind CSS, Zustand, React Query, Socket.IO Client.
-*   **Backend:** Node.js, Express, MongoDB (Mongoose), Redis, Socket.IO, JWT.
+| Layer | Tools |
+|---|---|
+| Backend | Node.js, Express 5, Socket.IO, Mongoose, Redis, JWT, bcrypt |
+| Frontend | React 19, Vite, TypeScript, Tailwind CSS, Zustand, TanStack Query |
+| Infra | Docker Compose (MongoDB + Redis) |
 
-## How to Run
+## Getting Started
 
-### Prerequisites
+**Prerequisites:** Node.js 20+, Docker.
 
-You need to have Docker and Docker Compose installed on your system to run the required databases. You also need Node.js installed.
+```bash
+git clone https://github.com/mosab3482/yoyachat.git
+cd yoyachat
+```
 
-### 1. Start Services (MongoDB & Redis)
-
-The backend requires MongoDB and Redis to function. A `docker-compose.yaml` file is provided in the `backend` directory.
+**1. Start MongoDB and Redis**
 
 ```bash
 cd backend
 docker compose up -d
 ```
-*Note: Make sure port 27017 (Mongo) and 6379 (Redis) are available on your machine.*
 
-### 2. Setup Variables
-
-Make sure the `.env` file in the `backend` directory is setup correctly. Example:
-
-```env
-CLIENT_ORIGIN=http://localhost:5173
-MONGO_URL=mongodb://127.0.0.1:27017/myChatApp
-PORT=4000
-JWT_SECRET=your_super_secret_key_here
-NODE_ENV=development
-REDIS_URI=redis://127.0.0.1:6379
-```
-
-### 3. Run the Backend
-
-Open a terminal, navigate to the backend directory, and start the development server:
+**2. Configure and run the backend**
 
 ```bash
-cd backend
+cp .env.example .env     # set a strong JWT_SECRET
 npm install
-npm start
+npm start                # http://localhost:4000
 ```
-The server will run on `http://localhost:4000`.
 
-### 4. Run the Frontend
-
-Open a second terminal, navigate to the frontend directory, and start Vite:
+**3. Run the frontend**
 
 ```bash
-cd frontend
+cd ../frontend
+cp .env.example .env
 npm install
-npm run dev
+npm run dev              # http://localhost:5173
 ```
 
-The app will be available at `http://localhost:5173`. Open this URL in your browser to start chatting!
+### Environment variables (`backend/.env`)
+
+| Variable | Example | Description |
+|---|---|---|
+| `PORT` | `4000` | API port |
+| `CLIENT_ORIGIN` | `http://localhost:5173` | Allowed CORS / WebSocket origin |
+| `MONGO_URL` | `mongodb://127.0.0.1:27017/myChatApp` | MongoDB connection |
+| `REDIS_URI` | `redis://127.0.0.1:6379` | Redis connection |
+| `JWT_SECRET` | *(long random string)* | JWT signing secret |
+| `NODE_ENV` | `development` | Environment |
+
+## API
+
+| Method | Endpoint | Description |
+|---|---|---|
+| POST | `/auth/register` | Create account |
+| POST | `/auth/login` | Log in (sets HTTP-only cookie) |
+| POST | `/auth/logout` | Log out |
+| GET | `/auth/me` | Current user |
+| GET | `/conversations` | My conversations |
+| GET | `/messages/...` | Message history for a conversation |
+
+Real-time events (presence, typing, new message, read state) are handled in `backend/socket/`.
+
+## Project Structure
+
+```
+.
+├── backend/
+│   ├── controllers/ routes/ models/ middlewares/
+│   ├── socket/            # auth middleware, conversation events, helpers
+│   ├── services/RedisService.js
+│   └── docker-compose.yaml
+└── frontend/              # React + Vite app (pre-built)
+```
+
+## Author
+
+Backend by [Mosab Mohammed Alawad](https://github.com/mosab3482) · [LinkedIn](https://www.linkedin.com/in/mosab3482/)
