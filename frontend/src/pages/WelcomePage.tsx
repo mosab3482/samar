@@ -10,7 +10,7 @@ import { Heading } from "../components/welcome/text";
 import { useLang, useT } from "../i18n";
 
 const DAWN = "linear-gradient(#0b1524 0%, #17345a 22%, #2f5a84 42%, #87a3b8 58%, #f0cfae 72%)";
-const SOURCE = "https://github.com/mosab3482/yoyachat";
+const SOURCE = "https://github.com/mosab3482/samar";
 
 /** One night, from dusk to dawn, told with the app's own parts. */
 export default function WelcomePage() {

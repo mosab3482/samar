@@ -5,9 +5,9 @@
 Private chat for friends, in Arabic and English.<br/>
 *Samar* is the Arabic word for the talk that keeps friends up at night.
 
-[![CI](https://github.com/mosab3482/yoyachat/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/mosab3482/yoyachat/actions/workflows/ci.yml)
+[![CI](https://github.com/mosab3482/samar/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/mosab3482/samar/actions/workflows/ci.yml)
 
-<!-- Live demo: add the address here once the API is running. -->
+**[Open Samar](https://samar-chat.vercel.app)** · the free server sleeps when nobody uses it, so the first visit can take a minute
 
 <img src="docs/images/welcome.png" alt="The introduction page: two phones on a city roof at dusk, joined by a string of lamps" width="900" />
 
@@ -109,8 +109,8 @@ The reasons behind these choices are in [docs/design.md](docs/design.md).
 You need Node.js 22.12 or newer, and Docker.
 
 ```bash
-git clone https://github.com/mosab3482/yoyachat.git
-cd yoyachat/backend
+git clone https://github.com/mosab3482/samar.git
+cd samar/backend
 docker compose up -d --wait      # MongoDB and Redis
 cp .env.example .env             # then put a long random string in JWT_SECRET
 npm install
@@ -121,7 +121,7 @@ npm start                        # http://localhost:4000
 In a second terminal:
 
 ```bash
-cd yoyachat/frontend
+cd samar/frontend
 npm install
 npm run dev                      # http://localhost:5173
 ```
