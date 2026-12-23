@@ -1,0 +1,10 @@
+{
+  "name": "Samar | سمر",
+  "short_name": "Samar",
+  "description": "Private chat for you and your friends",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#0B1524",
+  "theme_color": "#0B1524",
+  "icons": [{ "src": "/favicon.svg", "sizes": "any", "type": "image/svg+xml" }]
+}
