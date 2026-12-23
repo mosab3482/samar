@@ -140,14 +140,14 @@ The sample people sign in as `layla`, `omar`, `nour`, `maya` and `sami`. Their p
 | `DEMO_MODE` | `true` adds the "Try it now" button |
 | `STUN_URLS` | Tells browsers their public address for calls. Uses Cloudflare's public server unless you set another. |
 | `TURN_URLS`, `TURN_SECRET` | A relay for calls between networks that allow no direct path, such as coturn with `use-auth-secret`. A hosted service with a fixed login uses `TURN_USERNAME` and `TURN_PASSWORD` instead. |
-| `TRUST_PROXY` | Number of proxies in front of the server, `1` on Render |
+| `TRUST_PROXY` | Number of proxies in front of the server, so that limits count each visitor and not the proxy. Render has `3`, and a site on Vercel that passes `/api` on adds one. |
 | `COOKIE_CROSS_SITE` | `false` when the site and the API share one domain in production |
 
 **Site and API on different hosts.** Safari and private windows drop cookies from another domain, so signing in has to
 go through the site's own address. [`frontend/vercel.json`](frontend/vercel.json) does that for the public site: Vercel
 passes `/api` on to Render. Vercel does not pass on WebSockets, so live events go straight to Render with a ticket that
 lasts a minute. For such a setup, change the address in that file, build the frontend with `VITE_SOCKET_URL` set to the
-address of the API, and give the API `COOKIE_CROSS_SITE=false`.
+address of the API, and give the API `COOKIE_CROSS_SITE=false` and `TRUST_PROXY=4`.
 
 Browsers allow the camera and microphone only on `localhost` or over HTTPS.
 

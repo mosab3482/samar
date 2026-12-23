@@ -4,7 +4,7 @@ import { startTestServer } from "./helpers.js";
 
 describe("rateLimit", () => {
   let server;
-  before(async () => (server = await startTestServer({ name: "limits", rateLimits: true })));
+  before(async () => (server = await startTestServer({ name: "limits", rateLimits: true, env: { TRUST_PROXY: "1" } })));
   after(() => server.stop());
 
   test("guessing a password is cut off", async () => {
@@ -25,6 +25,25 @@ describe("rateLimit", () => {
       last = await server.client().post("/auth/login", { identifier: spellings[i % spellings.length], password: `guess-${i}` });
     }
     assert.equal(last.status, 429);
+  });
+
+  // Behind proxies, a visitor who reaches the server directly can claim any address.
+  const fromManyAddresses = async (times, path, body) => {
+    const answers = await Promise.all(
+      Array.from({ length: times }, (_, i) =>
+        server.client().post(path, body, { "x-forwarded-for": `10.1.${i >> 8}.${i & 255}` }),
+      ),
+    );
+    return answers.filter(({ status }) => status === 429).length;
+  };
+
+  test("claiming other addresses does not buy more guesses at one account", async () => {
+    await server.client().register("hunted");
+    assert.equal(await fromManyAddresses(55, "/auth/login", { identifier: "hunted", password: "guess" }), 5);
+  });
+
+  test("claiming other addresses does not buy endless trials", async () => {
+    assert.equal(await fromManyAddresses(205, "/auth/demo", {}), 5);
   });
 
   test("guessing Connect IDs is cut off", async () => {

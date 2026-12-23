@@ -4,6 +4,8 @@ import { HttpError } from "../utils/errors.js";
 const MINUTE = 60_000;
 const byIp = (req) => ipKeyGenerator(req.ip);
 const byUser = (req) => String(req.user._id);
+// Read the way sign-in reads it, or a space before the name would start a fresh count.
+const byAccount = (req) => String(req.body?.identifier ?? "").trim().toLowerCase().slice(0, 100);
 
 const limiter = (windowMs, limit, keyGenerator, options = {}) =>
   rateLimit({
@@ -24,14 +26,13 @@ export function createLimits(enabled) {
   return {
     api: limiter(MINUTE, 600, byIp),
     register: limiter(60 * MINUTE, 20, byIp),
-    demo: limiter(60 * MINUTE, 6, byIp),
-    login: limiter(
-      15 * MINUTE,
-      10,
-      // Read the way sign-in reads it, or a space before the name would start a fresh count.
-      (req) => `${byIp(req)}|${String(req.body?.identifier ?? "").trim().toLowerCase().slice(0, 100)}`,
-      { skipSuccessfulRequests: true },
-    ),
+    // An address can be made up by whoever reaches the server without going through the site's host, so
+    // the two limits that matter most have a second, wider count that does not depend on it.
+    demo: [limiter(60 * MINUTE, 6, byIp), limiter(60 * MINUTE, 200, () => "everyone")],
+    login: [
+      limiter(15 * MINUTE, 10, (req) => `${byIp(req)}|${byAccount(req)}`, { skipSuccessfulRequests: true }),
+      limiter(15 * MINUTE, 50, byAccount, { skipSuccessfulRequests: true }),
+    ],
     // There are only a million Connect IDs, so walking through them has to be slow.
     findPerson: limiter(60 * MINUTE, 40, byUser),
     send: limiter(10_000, 40, byUser),

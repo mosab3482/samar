@@ -24,7 +24,7 @@ export function createApp({ rateLimits = true } = {}) {
   const app = express();
   const limits = createLimits(rateLimits);
 
-  // Hosts such as Render put one proxy in front, and rate limits need the visitor's own address.
+  // Hosts put proxies in front, and rate limits need the visitor's own address.
   app.set("trust proxy", Number(process.env.TRUST_PROXY ?? 0));
   app.use(helmet());
   app.use(cors({ origin: env.allowedOrigins, credentials: true }));
