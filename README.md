@@ -1,153 +1,226 @@
 <div align="center">
 
-# 💬 YoyaChat
+# Samar · سمر
 
-**Real-time chat with friend Connect IDs, live presence, typing indicators and unread badges.**
-
-[**Live demo →**](https://yoyachat.vercel.app)
-
-![Node.js](https://img.shields.io/badge/Node.js-339933?logo=nodedotjs&logoColor=white)
-![Socket.IO](https://img.shields.io/badge/Socket.IO-010101?logo=socketdotio&logoColor=white)
-![MongoDB](https://img.shields.io/badge/MongoDB-47A248?logo=mongodb&logoColor=white)
-![Redis](https://img.shields.io/badge/Redis-DC382D?logo=redis&logoColor=white)
-![React](https://img.shields.io/badge/React_19-61DAFB?logo=react&logoColor=black)
-![TypeScript](https://img.shields.io/badge/TypeScript-3178C6?logo=typescript&logoColor=white)
-
+Private chat for friends, in Arabic and English.<br/>
+*Samar* is the Arabic word for the talk that keeps friends up at night.
 
 [![CI](https://github.com/mosab3482/yoyachat/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/mosab3482/yoyachat/actions/workflows/ci.yml)
+
+<!-- Live demo: add the address here once the API is running. -->
+
+<img src="docs/images/welcome.png" alt="The introduction page: two phones on a city roof at dusk, joined by a string of lamps" width="900" />
+
 </div>
 
-> **My contribution:** I designed and built the **backend** (REST API, Socket.IO real-time layer, Redis presence, authentication) and fixed the frontend ↔ backend integration. The React frontend was pre-built.
+The two phones on the introduction page work. Write on one and the message reaches the other, each in its own
+language and direction. One click on **Try it now** then opens the real app with a private copy of sample
+chats, where the friends read your messages, type and answer. No sign-up is needed.
 
-## Features
+## What it does
 
-- **Real-time messaging** over Socket.IO
-- **Secure auth** — signup/login with bcrypt-hashed passwords and a JWT stored in an **HTTP-only cookie**; the same token authenticates the WebSocket handshake
-- **Connect IDs** — add friends with a unique 6-digit code instead of searching by email (privacy-friendly)
-- **Online / offline presence** backed by Redis
-- **Typing indicators** and **unread-message badges**
-- Persistent conversations and message history in MongoDB
+| | |
+|---|---|
+| **Messages** | Reply, edit, delete for yourself or everyone, react, pin, forward and search. Sent and read marks. Failed messages wait for a retry. |
+| **Media** | Photos, files up to 10 MB, and voice messages with a waveform you can seek in |
+| **Calls** | Voice and video between two friends, straight from browser to browser. Mute, turn the camera on or off, keep chatting during the call. |
+| **Statuses** | A text or a photo that friends see for 24 hours. See who viewed it, answer in the chat, hide it from chosen friends. |
+| **Groups** | Admins, roles, adding and removing people. New members see messages from the moment they joined. |
+| **Friends** | Nobody can write to you before you accept. Find people by their exact username or a six-digit Connect ID, send a friend's card in a chat, share an invite link, block anyone. |
+| **Privacy** | Hide your last seen or your read marks. It works both ways: what you hide, you cannot see of others. You can also choose not to be found by username. |
+| **Look** | Eight colour themes, each light and dark. Eight drawn scenes, six patterns or your own photo behind the messages, for all chats or for one. |
+| **Interface** | Arabic (right to left) and English, three text sizes, keyboard and touch, phone to desktop |
 
-## Architecture
+<img src="docs/images/group.png" alt="A group chat in Arabic with a photo, a reaction and the details panel" width="900" />
+
+<img src="docs/images/phones.png" alt="The app on a phone: the chat list with statuses, a group over a drawn sea, a photo status, and a voice call under glowing lamps" width="900" />
+
+<img src="docs/images/themes.png" alt="The same chat in four themes: pomegranate with waves, lavender with a starry sky, sea with an oasis, and palm with city windows" width="900" />
+
+## How it is built
 
 ```mermaid
 flowchart LR
-    subgraph Client
-      UI[React + Vite<br/>Zustand · React Query]
-    end
-    UI -- REST + cookie --> API[Express API]
-    UI -- WebSocket --> IO[Socket.IO server]
-    API --> DB[(MongoDB<br/>users · friendships<br/>conversations · messages)]
-    IO --> DB
-    IO <--> R[(Redis<br/>presence & socket sessions)]
+    UI["React 19 · TypeScript<br/>TanStack Query · Tailwind 4"]
+    UI -- "every change: REST + cookie" --> API["Express 5<br/>zod · rate limits · origin check"]
+    API --> S["Services<br/>one access check for every conversation"]
+    S --> DB[("MongoDB<br/>data and files (GridFS)")]
+    S --> IO["Socket.IO<br/>one room per user"]
+    IO -- "results, live" --> UI
+    UI -. "typing, read, call signals" .-> IO
+    UI <== "calls: WebRTC, browser to browser" ==> UI2["A friend's browser"]
+    IO <--> R[("Redis<br/>presence")]
 ```
 
-**Why Redis?** Socket IDs and online status are ephemeral and read on every connect/disconnect. Keeping them in Redis keeps presence fast and consistent without writing transient state to MongoDB.
+Every change goes through REST, where it is validated, limited and easy to test. Socket.IO carries the
+results back to everyone concerned, plus a few short-lived signals: typing, read, and what two browsers need to
+start a call.
 
-## Tech Stack
+### Problems worth a look
 
-| Layer | Tools |
-|---|---|
-| Backend | Node.js, Express 5, Socket.IO, Mongoose, Redis, JWT, bcrypt |
-| Frontend | React 19, Vite, TypeScript, Tailwind CSS, Zustand, TanStack Query |
-| Infra | Docker Compose (MongoDB + Redis) |
+**A retry must not send twice.** The browser gives each message its own id before sending. A unique index on
+sender and id means that two copies of the same retry can arrive at once and still store one message.
+→ [`services/messages.js`](backend/services/messages.js)
 
-## Getting Started
+**Ids must not leak anything.** One function loads conversations on behalf of a person, and it checks
+membership in the same query. Someone else's conversation and one that never existed give the same 404.
+→ [`services/conversationAccess.js`](backend/services/conversationAccess.js)
 
-**Prerequisites:** Node.js 20+, Docker.
+**Arabic with English inside.** `أرسل plan-v2.pdf إلى Omar قبل 9:00!` keeps its order because each part is
+isolated. The side a message starts from depends on the script most of its words are in, where browsers look only at
+the first letter. Long names are shortened at the end of their own language.
+→ [`lib/text.ts`](frontend/src/lib/text.ts)
+
+**The chat list should not slow down with every chat.** It used to run two queries for each conversation. Now one
+aggregation finds the last message and the unread count for all of them. With 200 chats and 30,000 messages the
+whole list takes about 130 ms. The old queries alone took 367 ms (median of 15 runs on a development machine,
+MongoDB in Docker).
+→ [`services/conversations.js`](backend/services/conversations.js)
+
+**A call should survive a bad moment.** Sound and picture do not pass through the server, so losing the connection to it
+does not end the talk. The browser has 15 seconds to come back and take up its place in the call. If the path between the
+two browsers breaks, the caller looks for a new one. Only the caller ever makes an offer, so the two can never
+interrupt each other's negotiation.
+→ [`realtime/calls.js`](backend/realtime/calls.js), [`realtime/call.ts`](frontend/src/realtime/call.ts)
+
+**Old accounts keep working.** The project began as YoyaChat, with another data model and an index that made
+groups impossible. A migration runs at startup, can be repeated safely, and keeps unread counts exact.
+→ [`utils/migrate.js`](backend/utils/migrate.js)
+
+**A demo that strangers can use.** Each visitor gets five accounts of their own, cut off from real people and from
+other visitors. Everything in them is erased after 24 hours, uploads included.
+→ [`services/demo.js`](backend/services/demo.js)
+
+The reasons behind these choices are in [docs/design.md](docs/design.md).
+
+### Security
+
+- The session is an HTTP-only cookie with a version number. Changing the password or signing out everywhere ends
+  every older session, open sockets included.
+- Requests that change something, and WebSocket connections, are refused when they come from another site.
+- File types are read from the bytes. Only real images and recordings open in the browser; the rest download.
+- Photos are drawn again before they are sent, which removes the location that cameras store in them.
+- Sign-in, registration, looking for people, calling and sending all have limits.
+- Someone who blocked you, or who does not want to be found by username, looks the same as a name nobody has.
+- A photo you choose as a background stays in your browser. It is never uploaded.
+
+## Run it
+
+You need Node.js 22.12 or newer, and Docker.
 
 ```bash
 git clone https://github.com/mosab3482/yoyachat.git
-cd yoyachat
-```
-
-**1. Start MongoDB and Redis**
-
-```bash
-cd backend
-docker compose up -d
-```
-
-**2. Configure and run the backend**
-
-```bash
-cp .env.example .env     # set a strong JWT_SECRET
+cd yoyachat/backend
+docker compose up -d --wait      # MongoDB and Redis
+cp .env.example .env             # then put a long random string in JWT_SECRET
 npm install
-npm start                # http://localhost:4000
+npm run seed                     # optional: five sample people and their chats
+npm start                        # http://localhost:4000
 ```
 
-**3. Run the frontend**
+In a second terminal:
 
 ```bash
-cd ../frontend
-cp .env.example .env
+cd yoyachat/frontend
 npm install
-npm run dev              # http://localhost:5173
+npm run dev                      # http://localhost:5173
 ```
 
-### Environment variables (`backend/.env`)
+The sample people sign in as `layla`, `omar`, `nour`, `maya` and `sami`. Their password is in
+[`backend/utils/seedData.js`](backend/utils/seedData.js). Open two browsers to talk to yourself.
 
-| Variable | Example | Description |
-|---|---|---|
-| `PORT` | `4000` | API port |
-| `CLIENT_ORIGIN` | `http://localhost:5173` | Allowed CORS / WebSocket origin |
-| `MONGO_URL` | `mongodb://127.0.0.1:27017/myChatApp` | MongoDB connection |
-| `REDIS_URI` | `redis://127.0.0.1:6379` | Redis connection |
-| `JWT_SECRET` | *(long random string)* | JWT signing secret |
-| `NODE_ENV` | `development` | Environment |
+### Settings
 
-## API
-
-REST (all under `/api`, cookie-authenticated except register/login):
-
-| Method | Endpoint | Description |
-|---|---|---|
-| POST | `/api/auth/register` | Create account |
-| POST | `/api/auth/login` | Log in (sets HTTP-only cookie) |
-| POST | `/api/auth/logout` | Log out |
-| GET | `/api/auth/me` | Current user |
-| GET | `/api/conversations` | My conversations |
-| GET | `/api/conversations/check-connect-code` | Validate a friend's Connect ID |
-| GET | `/api/conversations/:conversationId/messages` | Message history |
-
-Socket.IO events (`backend/socket/`):
-
-| Client → server | Purpose |
+| `backend/.env` | |
 |---|---|
-| `conversation:request` | Send a friend request by Connect ID |
-| `conversation:send-message` | Send a message |
-| `conversation:typing` | Typing indicator |
-| `conversation:mark-as-read` | Reset unread counter |
+| `CLIENT_ORIGIN` | Where the site runs. Several addresses are separated by commas. **Required** |
+| `MONGO_URL` | MongoDB connection. **Required** |
+| `JWT_SECRET` | Signs the sessions. The server will not start in production with the example value. **Required** |
+| `REDIS_URI` | Redis connection. Without it, presence is kept in memory. |
+| `DEMO_MODE` | `true` adds the "Try it now" button |
+| `STUN_URLS` | Tells browsers their public address for calls. Uses Cloudflare's public server unless you set another. |
+| `TURN_URLS`, `TURN_SECRET` | A relay for calls between networks that allow no direct path, such as coturn with `use-auth-secret`. A hosted service with a fixed login uses `TURN_USERNAME` and `TURN_PASSWORD` instead. |
+| `TRUST_PROXY` | Number of proxies in front of the server, `1` on Render |
+| `COOKIE_CROSS_SITE` | `false` when the site and the API share one domain in production |
 
-| Server → client | Purpose |
-|---|---|
-| `conversation:accept` | New conversation created |
-| `conversation:new-message` / `conversation:update-conversation` | Live message + conversation preview |
-| `conversation:update-unread-counts` | Unread badges |
-| `conversation:update-typing` | Friend is typing |
-| `conversation:online-status` | Friend came online / went offline |
+If the API is on another domain, set `VITE_API_URL` to its address when building the frontend. Some browsers block
+cookies between unrelated domains, so one domain for both is the safer setup.
 
-## Project Structure
-
-```
-.
-├── backend/
-│   ├── controllers/ routes/ models/ middlewares/
-│   ├── socket/            # auth middleware, conversation events, helpers
-│   ├── services/RedisService.js
-│   └── docker-compose.yaml
-└── frontend/              # React + Vite app (pre-built)
-```
+Browsers allow the camera and microphone only on `localhost` or over HTTPS.
 
 ## Tests
 
 ```bash
 cd backend
-npm install
+docker compose --profile test up -d --wait    # adds a throwaway in-memory MongoDB
 npm test
+
+cd ../frontend
+npm test && npm run lint && npm run build
 ```
 
-Tests cover the JWT cookie middleware (missing, tampered, expired and orphaned tokens) and Connect ID generation. CI also builds the frontend.
+The backend tests start the real server with a real database and real sockets, then act as several people at once.
+They cover who can see what, simultaneous requests, live delivery, call signalling, file handling, limits, and the
+migration of a YoyaChat database.
+
+## API
+
+All paths start with `/api`. Except for `/health` and the first row, they need a signed-in user.
+
+| | |
+|---|---|
+| `/auth` | `POST /register`, `/login`, `/logout`, `/demo` · `GET /options` |
+| `/auth` (signed in) | `GET /me` · `POST /password`, `/logout-all` |
+| `/users` | `PATCH /me` · `PUT /me/status-audience` · `PUT` `DELETE /me/avatar` · `POST /me/connect-code` · `GET /blocked` · `POST` `DELETE /:id/block` |
+| `/friends` | `GET /` · `GET /find` · `POST /requests` · `POST /requests/:id/accept` · `DELETE /requests/:id` · `DELETE /:userId` |
+| `/conversations` | `GET /` · `PATCH /:id/settings` · `GET` `POST /:id/messages` · `GET /:id/media` · `GET /:id/pins` · `PUT` `DELETE /:id/pins/:messageId` |
+| `/conversations` (groups) | `POST /groups` · `PATCH /:id` · `PUT /:id/avatar` · `POST /:id/members` · `PATCH` `DELETE /:id/members/:userId` · `POST /:id/leave` |
+| `/messages` | `PATCH` `DELETE /:id` · `PUT` `DELETE /:id/reaction` · `POST /:id/forward` |
+| `/statuses` | `GET /` · `POST /` · `DELETE /:id` · `POST /:id/view` · `GET /:id/viewers` · `POST /:id/reply` |
+| `/calls` | `GET /servers` |
+| `/files` | `GET /:id`, with byte ranges |
+| `/search` | `GET /?q=` |
+
+Errors have a stable `code`, such as `NOT_FRIENDS` or `RATE_LIMITED`, which the interface translates.
+
+| Live event | Meaning |
+|---|---|
+| `message:new` `message:updated` `message:hidden` | A message arrived, changed, or was hidden on another of your devices |
+| `conversation:upsert` `conversation:removed` | A conversation appeared or changed, or you are no longer in it |
+| `conversation:read` `conversation:pins` | Someone read up to a time, or the pins changed |
+| `friend:request` `presence` `typing` | A request arrived, a friend came or went, someone is writing |
+| `call:incoming` `call:accepted` `call:signal` `call:ended` | A call is ringing, was answered, is connecting, or is over |
+| `sync` | Something else changed: fetch these lists again |
+
+The browser sends `typing`, `conversation:read` and, for calls, `call:start`, `call:accept`, `call:signal`, `call:end`
+and `call:resume`.
+
+## Known limits
+
+- Messages are encrypted on the way, not end to end. The server can read them.
+- Calls are between two people. On some networks they connect only through a TURN server, which you have to provide.
+  Friends in a direct call can learn each other's IP address, as in most calling apps.
+- Live events, calls and rate limits live in one server process. Running several needs the Socket.IO Redis adapter and a
+  shared store for the rest.
+- Search reads through the text of your own chats. A large archive would need a text index.
+- There is no password reset by email yet.
+
+## Layout
+
+```
+backend/
+  routes/        HTTP only: read the request, call a service, answer
+  services/      the rules: access, messages, groups, statuses, files, presence, the demo
+  realtime/      Socket.IO: sign-in, typing, read, delivery, calls
+  models/  middlewares/  config/  utils/  test/
+frontend/src/
+  pages/         one file per screen
+  components/    chat, calls, statuses, backgrounds, friends, groups, the introduction page, shared controls
+  queries/       everything that talks to the API
+  realtime/      applies live events to what is on screen, and runs calls
+  i18n/  lib/  stores/
+docs/design.md   decisions and the reasons for them
+```
 
 ## Author
 

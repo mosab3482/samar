@@ -11,3 +11,8 @@ dist/
 build/
 *.log
 .DS_Store
+
+# Local and editor files
+*.local
+.vscode/
+.idea/
