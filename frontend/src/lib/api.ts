@@ -2,8 +2,13 @@ import axios, { AxiosError } from "axios";
 import { hasKey, t } from "../i18n";
 import type { Attachment } from "../types";
 
-/** Empty when the site and the API share one origin. Older settings that end in /api still work. */
-export const API_ORIGIN = (import.meta.env.VITE_API_URL ?? "").replace(/\/+$/, "").replace(/\/api$/, "");
+/** Where live events connect when the site's own host passes on requests but not WebSockets. */
+export const SOCKET_URL = (import.meta.env.VITE_SOCKET_URL ?? "").replace(/\/+$/, "");
+
+/** Empty when requests go through the site's own domain. Older settings that end in /api still work. */
+export const API_ORIGIN = SOCKET_URL
+  ? ""
+  : (import.meta.env.VITE_API_URL ?? "").replace(/\/+$/, "").replace(/\/api$/, "");
 
 export const api = axios.create({ baseURL: `${API_ORIGIN}/api`, withCredentials: true });
 

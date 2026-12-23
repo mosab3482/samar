@@ -147,7 +147,7 @@ The sample people sign in as `layla`, `omar`, `nour`, `maya` and `sami`. Their p
 go through the site's own address. [`frontend/vercel.json`](frontend/vercel.json) does that for the public site: Vercel
 passes `/api` on to Render. Vercel does not pass on WebSockets, so live events go straight to Render with a ticket that
 lasts a minute. For such a setup, change the address in that file, build the frontend with `VITE_SOCKET_URL` set to the
-address of the API and `VITE_API_URL` empty, and give the API `COOKIE_CROSS_SITE=false`.
+address of the API, and give the API `COOKIE_CROSS_SITE=false`.
 
 Browsers allow the camera and microphone only on `localhost` or over HTTPS.
 

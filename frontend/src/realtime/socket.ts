@@ -1,7 +1,5 @@
 import { io, type Socket } from "socket.io-client";
-import { api, API_ORIGIN, CodedError, errorOf } from "../lib/api";
-
-const SOCKET_URL = import.meta.env.VITE_SOCKET_URL?.replace(/\/+$/, "");
+import { api, API_ORIGIN, CodedError, errorOf, SOCKET_URL } from "../lib/api";
 
 let socket: Socket | null = null;
 
