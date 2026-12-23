@@ -5,14 +5,31 @@ import Message from "../models/Message.js";
 import { pairKey } from "./ids.js";
 
 const LEGACY_INDEX = "participants.0_1_participants.1_1";
+const LEGACY = {
+  friendships: { status: { $exists: false } },
+  conversations: { members: { $exists: false }, participants: { $exists: true } },
+};
 
 /** Brings a YoyaChat database up to date. Safe to run on every start: finished records are skipped. */
 export async function runMigrations() {
+  await keepOriginals();
   await dropLegacyIndex();
   await migrateFriendships();
   await migrateConversations();
   // Finding how much one person has uploaded should not read every file.
   await mongoose.connection.db.collection("files.files").createIndex({ "metadata.owner": 1 });
+}
+
+/** Copies the records that are about to change, once, so the old version can be brought back. */
+async function keepOriginals() {
+  const { db } = mongoose.connection;
+  for (const [name, legacy] of Object.entries(LEGACY)) {
+    const copy = `yoyachat_${name}`;
+    if (await db.collection(copy).findOne()) continue;
+    if (!(await db.collection(name).findOne(legacy))) continue;
+    await db.collection(name).aggregate([{ $match: legacy }, { $out: copy }]).toArray();
+    console.log(`Kept the original ${name} in ${copy}`);
+  }
 }
 
 /** The old index allowed a single conversation per first two people, which rules out groups. */
@@ -25,7 +42,7 @@ async function dropLegacyIndex() {
 /** Friendships made before requests existed were mutual at once, so they count as accepted. */
 async function migrateFriendships() {
   const friendships = Friendship.collection;
-  for await (const doc of friendships.find({ status: { $exists: false } })) {
+  for await (const doc of friendships.find(LEGACY.friendships)) {
     const update = { status: "accepted", pairKey: pairKey(doc.requester, doc.recipient) };
     try {
       await friendships.updateOne({ _id: doc._id }, { $set: update });
@@ -39,8 +56,7 @@ async function migrateFriendships() {
 
 async function migrateConversations() {
   const conversations = Conversation.collection;
-  const legacy = conversations.find({ members: { $exists: false }, participants: { $exists: true } });
-  for await (const doc of legacy) {
+  for await (const doc of conversations.find(LEGACY.conversations)) {
     const members = [];
     for (const user of doc.participants) {
       const readAt = await legacyReadAt(doc, user);
