@@ -1,10 +1,11 @@
-import { describe, expect, test } from "vitest";
+import { beforeEach, describe, expect, test, vi } from "vitest";
 import { ar } from "../i18n/ar";
 import { en } from "../i18n/en";
 import { translate, type Key } from "../i18n";
 import type { Conversation, Message } from "../types";
 import { addMessage, allMessages, readersOf, receiveInList, removeMessage, updateMessage, type Pages } from "./messageCache";
-import { directionOf, isOnlyEmoji, linkify, personQuery } from "./text";
+import { codeIn, directionOf, isOnlyEmoji, linkify, personQuery } from "./text";
+import { keepPending, pendingCode } from "./pendingCode";
 import { dayLabel, duration, listTime } from "./time";
 
 const user = (id: string) => ({ id, fullName: id, username: id, avatar: "", bio: "" });
@@ -124,4 +125,51 @@ describe("finding a person", () => {
     ["عمر خالد", null],
     ["", null],
   ])("reads %s", (text, expected) => expect(personQuery(text)).toEqual(expected));
+});
+
+describe("typing a code from an email", () => {
+  test.each([
+    ["482913", "482913"],
+    ["48", "48"],
+    ["٤٨٢٩١٣", "482913"],
+    ["۴۸۲۹۱۳", "482913"],
+    ["482 913", "482913"],
+    ["4829137", "482913"],
+    ["Your Samar code: 482913", "482913"],
+    ["رمزك في سمر: 482913", "482913"],
+    ["The code works for 10 minutes: 482913", "482913"],
+    ["hello", ""],
+  ])("reads %s", (text, expected) => expect(codeIn(text)).toBe(expected));
+});
+
+describe("a code that is waiting", () => {
+  beforeEach(() => {
+    const kept = new Map<string, string>();
+    vi.stubGlobal("sessionStorage", {
+      getItem: (key: string) => kept.get(key) ?? null,
+      setItem: (key: string, value: string) => kept.set(key, value),
+      removeItem: (key: string) => kept.delete(key),
+    });
+    return () => vi.unstubAllGlobals();
+  });
+  const pending = { purpose: "signup", id: "abc", to: "layla@example.com", sentAt: 1_000_000 } as const;
+  const minutes = (n: number) => pending.sentAt + n * 60_000;
+
+  test("survives a reload, because phones close the page while the mail app is open", () => {
+    keepPending(pending);
+    expect(pendingCode(minutes(9))).toEqual(pending);
+  });
+  test("is dropped once it cannot work any more", () => {
+    keepPending(pending);
+    expect(pendingCode(minutes(11))).toBeNull();
+  });
+  test("is dropped when it is done", () => {
+    keepPending(pending);
+    keepPending(null);
+    expect(pendingCode(minutes(1))).toBeNull();
+  });
+  test("ignores something else stored in its place", () => {
+    sessionStorage.setItem("samar-code", "{not json");
+    expect(pendingCode(minutes(1))).toBeNull();
+  });
 });

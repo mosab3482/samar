@@ -1,6 +1,7 @@
 import { useMutation, useQuery, useQueryClient, type QueryClient } from "@tanstack/react-query";
 import { useNavigate } from "react-router";
 import { api, errorOf } from "../lib/api";
+import { keepPending } from "../lib/pendingCode";
 import { forgetChatBackgrounds } from "../components/wallpaper/store";
 import { useDrafts, useOutbox } from "../stores/session";
 import type { Lang } from "../stores/prefs";
@@ -53,13 +54,45 @@ export const useStartDemo = () =>
 export const useOptions = () =>
   useQuery({
     queryKey: ["options"],
-    queryFn: async () => (await api.get<{ demo: boolean }>("/auth/options")).data,
+    queryFn: async () => (await api.get<{ demo: boolean; mail?: boolean }>("/auth/options")).data,
     staleTime: Infinity,
   });
-export const useRegister = () =>
-  useMeMutation((input: { fullName: string; username: string; email: string; password: string }) =>
-    api.post("/auth/register", input),
-  );
+interface NewAccount {
+  fullName: string;
+  username: string;
+  email: string;
+  password: string;
+  lang: Lang;
+}
+
+/** Signs in at once, or answers with the id of a code that was sent to the address. */
+export function useRegister() {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: async (input: NewAccount) =>
+      (await api.post<{ user?: Me; verify?: { id: string } }>("/auth/register", input)).data,
+    onSuccess: ({ user }) => user && client.setQueryData(ME, user),
+  });
+}
+async function spendCode(path: string, input: object) {
+  const answer = await api.post<{ user: Me }>(path, input);
+  keepPending(null);
+  return answer;
+}
+export const useConfirmEmail = () =>
+  useMeMutation((input: { id: string; code: string }) => spendCode("/auth/register/verify", input));
+export const useResendCode = () =>
+  useMutation({
+    mutationFn: async (input: { id: string; lang: Lang }) =>
+      (await api.post<{ verify: { id: string } }>("/auth/register/resend", input)).data.verify.id,
+  });
+export const useForgotPassword = () =>
+  useMutation({
+    mutationFn: async (input: { identifier: string; lang: Lang }) =>
+      (await api.post<{ reset: { id: string } }>("/auth/password/forgot", input)).data.reset.id,
+  });
+export const useResetPassword = () =>
+  useMeMutation((input: { id: string; code: string; newPassword: string }) => spendCode("/auth/password/reset", input));
 export const useUpdateProfile = () =>
   useMeMutation((input: { fullName?: string; username?: string; bio?: string; privacy?: Partial<Me["privacy"]> }) =>
     api.patch("/users/me", input),

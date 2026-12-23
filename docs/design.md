@@ -13,7 +13,7 @@ This page records what it is meant to do and the decisions behind it.
 ## Not in this phase
 
 - Group calls (every browser would send its video to every other one, or a media server would have to do it).
-- Password reset by email (needs a mail provider).
+- Changing the email of an account.
 
 ## Approach
 
@@ -74,6 +74,14 @@ presence falls back to the sockets connected to this process and chat keeps work
 When live events connect to another domain than the page, browsers may hold the cookie back. The page then asks for a
 ticket through its own domain and connects with it. A ticket lasts 60 seconds, opens a live connection and nothing else,
 and the connection still ends when the session does.
+
+**Codes by email** confirm a new address and replace a forgotten password. Until the right code comes back, a sign-up is kept
+apart from the accounts, so nobody can hold a username or an address that is not theirs. Each request has a long random id that only the
+asking browser knows. Without it, someone could sign up with your address and wait for you to type the code. Guesses and mails
+are counted in the database, because a free host forgets what is in memory each time it sleeps. The mail repeats nothing the
+visitor typed, or strangers could send their own words from this address. Recovery never says whether an account exists.
+Signing up still does, as it did before, because a taken email needs a clear answer. A server without mail settings works as it
+did, and the site does not offer recovery.
 
 **Cross-site requests.** Writes and WebSocket handshakes from an origin outside `CLIENT_ORIGIN` are refused.
 

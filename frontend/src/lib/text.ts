@@ -67,12 +67,21 @@ export function previewText(message: Message, myId: string, t: T): string {
   return message.content ? `${label}: ${message.content}` : label;
 }
 
+/** Arabic and Persian keyboards type ٠١٢ and ۰۱۲, which are the same digits. */
+const latinDigits = (text: string) =>
+  text.replace(/[٠-٩۰-۹]/g, (digit) => String(digit.charCodeAt(0) & 15));
+
+/** The six digits of a code, also when the whole line of the email was pasted. */
+export function codeIn(text: string): string {
+  const latin = latinDigits(text);
+  return latin.match(/\b\d{6}\b/)?.[0] ?? latin.replace(/\D/g, "").slice(0, 6);
+}
+
 export type PersonQuery = { username: string } | { connectCode: string };
 
 /** Reads what someone typed or pasted to find a friend: a username, a Connect ID or an invite link. */
 export function personQuery(text: string): PersonQuery | null {
-  // Arabic keyboards type ٠١٢, which are the same digits.
-  let value = text.trim().replace(/[٠-٩]/g, (digit) => String("٠١٢٣٤٥٦٧٨٩".indexOf(digit)));
+  let value = latinDigits(text.trim());
   if (/^https?:/i.test(value) && URL.canParse(value)) {
     const { searchParams } = new URL(value);
     value = searchParams.has("add") ? `@${searchParams.get("add")}` : (searchParams.get("code") ?? "");

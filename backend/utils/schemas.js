@@ -13,17 +13,29 @@ const newPassword = z
 
 const username = z.string().trim().toLowerCase().regex(/^[a-z0-9_]{3,20}$/, "3 to 20 letters, numbers or _");
 
+const lang = z.enum(["ar", "en"]).default("ar");
+
 export const registerSchema = z.object({
+  lang,
   fullName,
   username,
   email: z.string().trim().toLowerCase().max(254).pipe(z.email("Enter a valid email")),
   password: newPassword,
 });
 
-export const demoSchema = z.object({ lang: z.enum(["ar", "en"]).default("ar") });
+export const demoSchema = z.object({ lang });
+
+const codeId = z.string().regex(/^[\w-]{1,64}$/);
+const emailCode = z.string().trim().regex(/^\d{6}$/, "The code has 6 digits");
+export const resendSchema = z.object({ id: codeId, lang });
+export const verifySchema = z.object({ id: codeId, code: emailCode });
+
+const identifier = z.string().trim().min(1).max(254);
+export const forgotSchema = z.object({ identifier, lang });
+export const resetSchema = z.object({ id: codeId, code: emailCode, newPassword });
 
 export const loginSchema = z.object({
-  identifier: z.string().trim().min(1).max(254),
+  identifier,
   password: z.string().min(1).max(200),
 });
 

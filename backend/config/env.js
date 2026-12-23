@@ -44,6 +44,16 @@ export const env = {
   get turnPassword() {
     return process.env.TURN_PASSWORD;
   },
+  get smtpUrl() {
+    return process.env.SMTP_URL;
+  },
+  get mailFrom() {
+    return process.env.MAIL_FROM;
+  },
+  /** With mail, new accounts confirm their address and forgotten passwords can be replaced. */
+  get mailOn() {
+    return Boolean(this.smtpUrl && this.mailFrom);
+  },
   /** Needed when the site and the API live on different domains (for example Vercel and Render). */
   get crossSiteCookie() {
     const { COOKIE_CROSS_SITE } = process.env;

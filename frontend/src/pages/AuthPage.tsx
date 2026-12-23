@@ -1,12 +1,14 @@
-import { useState, type FormEvent, type ReactNode } from "react";
+import { useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
 import { Link, useLocation } from "react-router";
+import { ConfirmEmail, ForgotPassword, FormError, ResetPassword } from "../components/auth/EmailCode";
 import { Wordmark } from "../components/brand/Logo";
 import { Rooftops } from "../components/brand/Rooftops";
 import { cx } from "../lib/cx";
 import { Button, Field } from "../components/ui/controls";
 import { useT, type Key } from "../i18n";
-import { errorOf, errorText } from "../lib/api";
-import { useLogin, useRegister } from "../queries/auth";
+import { errorOf } from "../lib/api";
+import { keepPending, pendingCode, type PendingCode } from "../lib/pendingCode";
+import { useLogin, useOptions, useRegister } from "../queries/auth";
 import { usePrefs } from "../stores/prefs";
 
 type Mode = "signIn" | "signUp";
@@ -30,12 +32,38 @@ export default function AuthPage() {
   const t = useT();
   const { lang, set } = usePrefs();
   const { state } = useLocation();
-  const [mode, setMode] = useState<Mode>((state as { mode?: Mode } | null)?.mode ?? "signIn");
+  const [pending, setPending] = useState(() => pendingCode());
+  const [mode, setMode] = useState<Mode>(
+    pending?.purpose === "signup" ? "signUp" : ((state as { mode?: Mode } | null)?.mode ?? "signIn"),
+  );
+  /** What was typed as the name when "forgot password" was chosen. */
+  const [forgotten, setForgotten] = useState<string | null>(null);
   const [errors, setErrors] = useState<Errors>({});
+  const formRef = useRef<HTMLFormElement>(null);
+  const { data: options } = useOptions();
   const login = useLogin();
   const register = useRegister();
   const action = mode === "signIn" ? login : register;
-  const serverError = action.error && !FIELD_OF_CODE[errorOf(action.error).code ?? ""] ? errorText(action.error) : null;
+  const serverError = action.error && !FIELD_OF_CODE[errorOf(action.error).code ?? ""] ? action.error : null;
+
+  const showsForm = !pending && forgotten === null;
+  const formWasHidden = useRef(!showsForm);
+  useEffect(() => {
+    // Coming back from a step, go to the field that needs another answer.
+    if (showsForm && formWasHidden.current) {
+      formRef.current?.querySelector<HTMLInputElement>("[aria-invalid=true], [name=email], [name=identifier]")?.focus();
+    }
+    formWasHidden.current = !showsForm;
+  }, [showsForm]);
+
+  const wait = (next: PendingCode | null) => {
+    keepPending(next);
+    setPending(next);
+  };
+  const showTaken = (code = "") => {
+    const [field, message] = FIELD_OF_CODE[code] ?? [];
+    if (field && message) setErrors({ [field]: message });
+  };
 
   const submit = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
@@ -55,12 +83,10 @@ export default function AuthPage() {
 
     if (mode === "signIn") return login.mutate({ identifier: values.identifier, password: values.password });
     register.mutate(
-      { fullName: values.fullName, username: values.username, email: values.email, password: values.newPassword },
+      { fullName: values.fullName, username: values.username, email: values.email, password: values.newPassword, lang },
       {
-        onError: (error) => {
-          const [field, message] = FIELD_OF_CODE[errorOf(error).code ?? ""] ?? [];
-          if (field && message) setErrors({ [field]: message });
-        },
+        onSuccess: ({ verify }) => verify && wait({ purpose: "signup", id: verify.id, to: values.email, sentAt: Date.now() }),
+        onError: (error) => showTaken(errorOf(error).code),
       },
     );
   };
@@ -87,13 +113,28 @@ export default function AuthPage() {
             {lang === "ar" ? "English" : "العربية"}
           </button>
         </div>
-        <div className="mx-auto my-auto w-full max-w-sm py-6">
+        <div hidden={showsForm} className="mx-auto my-auto w-full max-w-sm py-6">
+          {pending?.purpose === "signup" ? (
+            <ConfirmEmail pending={pending} onSent={wait} onBack={() => wait(null)} onTaken={(code) => { wait(null); showTaken(code); }} />
+          ) : pending ? (
+            <ResetPassword pending={pending} onSent={wait} onBack={() => { wait(null); setForgotten(null); }} />
+          ) : forgotten !== null && (
+            <ForgotPassword initial={forgotten} onSent={wait} onBack={() => setForgotten(null)} />
+          )}
+        </div>
+        {/* Stays in the page during the steps above, so going back finds everything as it was typed. */}
+        <div hidden={!showsForm} className="mx-auto my-auto w-full max-w-sm py-6">
           <h1 className="text-[1.7rem] leading-tight font-semibold">{t(mode === "signIn" ? "signInTitle" : "signUpTitle")}</h1>
-          <form key={mode} onSubmit={submit} noValidate className="mt-7 space-y-4">
+          <form ref={formRef} key={mode} onSubmit={submit} noValidate className="mt-7 space-y-4">
             {mode === "signIn" ? (
               <>
                 <Field name="identifier" label={t("emailOrUsername")} autoComplete="username" autoCapitalize="none" dir="ltr" className="[&_input]:rtl:text-right" error={note("identifier")} />
                 <Field name="password" type="password" label={t("password")} autoComplete="current-password" error={note("password")} />
+                {options?.mail && (
+                  <button type="button" onClick={() => setForgotten(String(new FormData(formRef.current!).get("identifier")).trim())} className="-mt-2 block min-h-10 rounded-lg px-1 text-sm font-medium text-lamp-text underline-offset-4 hover:underline">
+                    {t("forgotPassword")}
+                  </button>
+                )}
               </>
             ) : (
               <>
@@ -103,11 +144,7 @@ export default function AuthPage() {
                 <Field name="newPassword" type="password" label={t("password")} hint={t("passwordHint")} autoComplete="new-password" error={note("newPassword")} />
               </>
             )}
-            {serverError && (
-              <p role="alert" className="rounded-xl bg-danger-soft px-3.5 py-3 text-sm text-danger">
-                {serverError}
-              </p>
-            )}
+            <FormError error={serverError} />
             <Button type="submit" busy={action.isPending} className="h-12 w-full text-[0.95rem]">
               {t(mode)}
             </Button>

@@ -5,6 +5,7 @@ import { createApp } from "./app.js";
 import { assertConfigured } from "./config/env.js";
 import { attachRealtime } from "./realtime/socket.js";
 import { removeExpiredSandboxes } from "./services/demo.js";
+import { reportMail } from "./services/mail.js";
 import { removeExpiredStatuses } from "./services/statuses.js";
 import { presence } from "./services/presence.js";
 import connectDB from "./utils/db.js";
@@ -22,6 +23,8 @@ async function start() {
   const io = attachRealtime(server);
   const port = Number(process.env.PORT ?? 4000);
   server.listen(port, () => console.log(`Samar API is listening on port ${port}`));
+
+  void reportMail();
 
   const cleanUp = () =>
     Promise.all([removeExpiredSandboxes(), removeExpiredStatuses()]).catch((error) =>

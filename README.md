@@ -101,6 +101,9 @@ The reasons behind these choices are in [docs/design.md](docs/design.md).
 - File types are read from the bytes. Only real images and recordings open in the browser; the rest download.
 - Photos are drawn again before they are sent, which removes the location that cameras store in them.
 - Sign-in, registration, looking for people, calling and sending all have limits.
+- An account is created only after the code sent to its address comes back. A code lasts ten minutes and five guesses, is
+  stored as a hash, and works only in the browser that asked for it.
+- Asking for a new password gives the same answer whether or not the account exists. Replacing it ends every session.
 - Someone who blocked you, or who does not want to be found by username, looks the same as a name nobody has.
 - A photo you choose as a background stays in your browser. It is never uploaded.
 
@@ -138,6 +141,7 @@ The sample people sign in as `layla`, `omar`, `nour`, `maya` and `sami`. Their p
 | `JWT_SECRET` | Signs the sessions. The server will not start in production with the example value. **Required** |
 | `REDIS_URI` | Redis connection. Without it, presence is kept in memory. |
 | `DEMO_MODE` | `true` adds the "Try it now" button |
+| `SMTP_URL`, `MAIL_FROM` | The mail server and the sender. With both, new accounts confirm their email and forgotten passwords can be replaced. Without them, signing up works at once. |
 | `STUN_URLS` | Tells browsers their public address for calls. Uses Cloudflare's public server unless you set another. |
 | `TURN_URLS`, `TURN_SECRET` | A relay for calls between networks that allow no direct path, such as coturn with `use-auth-secret`. A hosted service with a fixed login uses `TURN_USERNAME` and `TURN_PASSWORD` instead. |
 | `TRUST_PROXY` | Number of proxies in front of the server, so that limits count each visitor and not the proxy. Render has `3`, and a site on Vercel that passes `/api` on adds one. |
@@ -163,16 +167,17 @@ npm test && npm run lint && npm run build
 ```
 
 The backend tests start the real server with a real database and real sockets, then act as several people at once.
-They cover who can see what, simultaneous requests, live delivery, call signalling, file handling, limits, and the
+They cover who can see what, simultaneous requests, codes by email, live delivery, call signalling, file handling, limits, and the
 migration of a YoyaChat database.
 
 ## API
 
-All paths start with `/api`. Except for `/health` and the first row, they need a signed-in user.
+All paths start with `/api`. Except for `/health` and the first two rows, they need a signed-in user.
 
 | | |
 |---|---|
 | `/auth` | `POST /register`, `/login`, `/logout`, `/demo` · `GET /options` |
+| `/auth` (codes by email) | `POST /register/verify`, `/register/resend`, `/password/forgot`, `/password/reset` |
 | `/auth` (signed in) | `GET /me` · `POST /password`, `/logout-all`, `/socket-ticket` |
 | `/users` | `PATCH /me` · `PUT /me/status-audience` · `PUT` `DELETE /me/avatar` · `POST /me/connect-code` · `GET /blocked` · `POST` `DELETE /:id/block` |
 | `/friends` | `GET /` · `GET /find` · `POST /requests` · `POST /requests/:id/accept` · `DELETE /requests/:id` · `DELETE /:userId` |
@@ -206,14 +211,14 @@ and `call:resume`.
 - Live events, calls and rate limits live in one server process. Running several needs the Socket.IO Redis adapter and a
   shared store for the rest.
 - Search reads through the text of your own chats. A large archive would need a text index.
-- There is no password reset by email yet.
+- The email of an account cannot be changed.
 
 ## Layout
 
 ```
 backend/
   routes/        HTTP only: read the request, call a service, answer
-  services/      the rules: access, messages, groups, statuses, files, presence, the demo
+  services/      the rules: access, messages, groups, statuses, files, presence, mail, the demo
   realtime/      Socket.IO: sign-in, typing, read, delivery, calls
   models/  middlewares/  config/  utils/  test/
 frontend/src/

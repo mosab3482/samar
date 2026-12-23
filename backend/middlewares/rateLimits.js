@@ -21,11 +21,14 @@ const limiter = (windowMs, limit, keyGenerator, options = {}) =>
 export function createLimits(enabled) {
   if (!enabled) {
     const open = (req, res, next) => next();
-    return { api: open, register: open, demo: open, login: open, findPerson: open, send: open, account: open };
+    return { api: open, register: open, code: open, forgot: open, demo: open, login: open, findPerson: open, send: open, account: open };
   }
   return {
     api: limiter(MINUTE, 600, byIp),
     register: limiter(60 * MINUTE, 20, byIp),
+    // Each code also has its own count of guesses, and each address its own count of mails.
+    code: limiter(15 * MINUTE, 40, byIp),
+    forgot: limiter(60 * MINUTE, 20, byIp),
     // An address can be made up by whoever reaches the server without going through the site's host, so
     // the two limits that matter most have a second, wider count that does not depend on it.
     demo: [limiter(60 * MINUTE, 6, byIp), limiter(60 * MINUTE, 200, () => "everyone")],

@@ -17,6 +17,8 @@ export async function startTestServer({ name, rateLimits = false, env = {} } = {
     CALL_GRACE_MS: "150",
     MONGO_URL: `${process.env.TEST_MONGO_URL ?? "mongodb://127.0.0.1:27018"}/samar_test_${name}`,
     REDIS_URI: process.env.TEST_REDIS_URI ?? "redis://127.0.0.1:6379/1",
+    SMTP_URL: "",
+    MAIL_FROM: "",
     ...env,
   });
 
