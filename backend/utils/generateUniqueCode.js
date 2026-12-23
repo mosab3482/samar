@@ -1,13 +1,11 @@
-import { customAlphabet } from "nanoid";
+import { randomInt } from "node:crypto";
 import User from "../models/User.js";
 
-const generateCode = customAlphabet("0123456789", 6);
-async function generateUniqueCode() {
-  let code, exists;
+/** A 6-digit Connect ID that nobody uses. */
+export default async function generateUniqueCode() {
+  let code;
   do {
-    code = generateCode();
-    exists = await User.exists({ connectCode: code });
-  } while (exists);
+    code = String(randomInt(0, 1_000_000)).padStart(6, "0");
+  } while (await User.exists({ connectCode: code }));
   return code;
 }
-export default generateUniqueCode;

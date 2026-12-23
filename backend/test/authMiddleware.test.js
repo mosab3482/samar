@@ -1,10 +1,10 @@
-import test from "node:test";
+import { mock, test } from "node:test";
 import assert from "node:assert/strict";
 import jwt from "jsonwebtoken";
 
-process.env.JWT_SECRET = "test-secret-for-unit-tests";
+process.env.JWT_SECRET = "test-secret-for-integration-tests";
 
-const { default: authMiddleware } = await import("../middlewares/authMiddlewares.js");
+const { default: authMiddleware } = await import("../middlewares/auth.js");
 const { default: User } = await import("../models/User.js");
 
 const makeRes = () => {
@@ -15,7 +15,7 @@ const makeRes = () => {
 };
 
 const stubUser = (result) => {
-  User.findById = () => ({ select: async () => result });
+  mock.method(User, "findById", () => ({ select: async () => result }), { times: 1 });
 };
 
 test("rejects requests without a cookie", async () => {

@@ -1,51 +1,47 @@
 import "dotenv/config";
-import express from "express";
-import cors from "cors";
-import cookieParser from "cookie-parser";
-import http from "http";
-import { Server } from "socket.io";
+import http from "node:http";
+import mongoose from "mongoose";
+import { createApp } from "./app.js";
+import { assertConfigured } from "./config/env.js";
+import { attachRealtime } from "./realtime/socket.js";
+import { removeExpiredSandboxes } from "./services/demo.js";
+import { removeExpiredStatuses } from "./services/statuses.js";
+import { presence } from "./services/presence.js";
 import connectDB from "./utils/db.js";
-import authRoutes from "./routes/authRoutes.js";
-import conversationRoutes from "./routes/conversationRoutes.js";
-import messageRoutes from "./routes/messageRoutes.js";
-import { initializeSocket } from "./socket.js";
-import { socketAuthMiddleware } from "./socket/socketAuthMiddleware.js";
+import { runMigrations } from "./utils/migrate.js";
 
-const app = express();
-const httpServer = http.createServer(app);
+const HOUR = 60 * 60 * 1000;
 
-const io = new Server(httpServer, {
-  cors: {
-    origin: process.env.CLIENT_ORIGIN,
-    credentials: true,
-  },
-});
+async function start() {
+  assertConfigured();
+  await connectDB();
+  await runMigrations();
+  await presence.start();
 
-app.use(
-  cors({
-    origin: process.env.CLIENT_ORIGIN,
-    credentials: true,
-  }),
-);
-app.use(cookieParser());
-app.use(express.json());
+  const server = http.createServer(createApp());
+  const io = attachRealtime(server);
+  const port = Number(process.env.PORT ?? 4000);
+  server.listen(port, () => console.log(`Samar API is listening on port ${port}`));
 
-app.use("/api/auth", authRoutes);
-app.use("/api/conversations", conversationRoutes);
-app.use("/api/conversations", messageRoutes);
+  const cleanUp = () =>
+    Promise.all([removeExpiredSandboxes(), removeExpiredStatuses()]).catch((error) =>
+      console.error("Could not clear old demos and statuses", error),
+    );
+  const cleaning = setInterval(cleanUp, HOUR);
+  void cleanUp();
 
-io.use(socketAuthMiddleware);
-initializeSocket(io);
-
-async function startServer() {
-  try {
-    await connectDB();
-    const port = process.env.PORT || 4000;
-    httpServer.listen(port, () => console.log(`server run in port ${port}`));
-  } catch (err) {
-    console.log("The server is Failed to start");
-    process.exit(1);
-  }
+  const stop = async () => {
+    clearInterval(cleaning);
+    await io.close(); // closes the HTTP server too
+    await presence.stop();
+    await mongoose.disconnect();
+    process.exit(0);
+  };
+  process.once("SIGTERM", stop);
+  process.once("SIGINT", stop);
 }
 
-startServer();
+start().catch((error) => {
+  console.error(`Samar could not start: ${error.message}`);
+  process.exit(1);
+});
