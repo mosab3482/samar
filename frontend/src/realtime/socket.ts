@@ -1,12 +1,32 @@
 import { io, type Socket } from "socket.io-client";
-import { API_ORIGIN, CodedError } from "../lib/api";
+import { api, API_ORIGIN, CodedError, errorOf } from "../lib/api";
+
+const SOCKET_URL = import.meta.env.VITE_SOCKET_URL?.replace(/\/+$/, "");
 
 let socket: Socket | null = null;
 
 export function openSocket(): Socket {
   socket?.disconnect();
-  socket = io(API_ORIGIN || window.location.origin, { withCredentials: true, reconnectionDelayMax: 10_000 });
-  return socket;
+  const opened = io(SOCKET_URL || API_ORIGIN || window.location.origin, {
+    withCredentials: true,
+    reconnectionDelayMax: 10_000,
+    ...(SOCKET_URL && { auth: (send: Send) => void bringTicket(send, () => opened.io.engine.close()) }),
+  });
+  socket = opened;
+  return opened;
+}
+
+type Send = (credentials: { ticket: string }) => void;
+
+/** The sign-in cookie does not reach another domain, so every connection there brings a fresh ticket. */
+async function bringTicket(send: Send, tryAgain: () => void) {
+  try {
+    send((await api.post<{ ticket: string }>("/auth/socket-ticket")).data);
+  } catch (error) {
+    // Only a refusal means the session is over. After any other failure the connection starts again.
+    if (errorOf(error).status === 401) send({ ticket: "" });
+    else tryAgain();
+  }
 }
 
 export function closeSocket() {

@@ -6,7 +6,7 @@ import User from "../models/User.js";
 import { disconnectUser } from "../realtime/hub.js";
 import { createSandbox } from "../services/demo.js";
 import { ownUser } from "../services/serialize.js";
-import { endSession, startSession } from "../services/session.js";
+import { endSession, socketTicket, startSession } from "../services/session.js";
 import { HttpError, badRequest, notFound } from "../utils/errors.js";
 import generateUniqueCode from "../utils/generateUniqueCode.js";
 import { demoSchema, loginSchema, passwordSchema, registerSchema } from "../utils/schemas.js";
@@ -70,6 +70,10 @@ export default function authRoutes(limits) {
   });
 
   router.get("/me", requireAuth, (req, res) => res.json({ user: ownUser(req.user) }));
+
+  router.post("/socket-ticket", requireAuth, (req, res) => {
+    res.set("Cache-Control", "no-store").json({ ticket: socketTicket(req.user, req.sessionExpiresAt) });
+  });
 
   router.post("/password", requireAuth, limits.account, async (req, res) => {
     const { currentPassword, newPassword } = passwordSchema.parse(req.body);

@@ -143,8 +143,11 @@ The sample people sign in as `layla`, `omar`, `nour`, `maya` and `sami`. Their p
 | `TRUST_PROXY` | Number of proxies in front of the server, `1` on Render |
 | `COOKIE_CROSS_SITE` | `false` when the site and the API share one domain in production |
 
-If the API is on another domain, set `VITE_API_URL` to its address when building the frontend. Some browsers block
-cookies between unrelated domains, so one domain for both is the safer setup.
+**Site and API on different hosts.** Safari and private windows drop cookies from another domain, so signing in has to
+go through the site's own address. [`frontend/vercel.json`](frontend/vercel.json) does that for the public site: Vercel
+passes `/api` on to Render. Vercel does not pass on WebSockets, so live events go straight to Render with a ticket that
+lasts a minute. For such a setup, change the address in that file, build the frontend with `VITE_SOCKET_URL` set to the
+address of the API and `VITE_API_URL` empty, and give the API `COOKIE_CROSS_SITE=false`.
 
 Browsers allow the camera and microphone only on `localhost` or over HTTPS.
 
@@ -170,7 +173,7 @@ All paths start with `/api`. Except for `/health` and the first row, they need a
 | | |
 |---|---|
 | `/auth` | `POST /register`, `/login`, `/logout`, `/demo` · `GET /options` |
-| `/auth` (signed in) | `GET /me` · `POST /password`, `/logout-all` |
+| `/auth` (signed in) | `GET /me` · `POST /password`, `/logout-all`, `/socket-ticket` |
 | `/users` | `PATCH /me` · `PUT /me/status-audience` · `PUT` `DELETE /me/avatar` · `POST /me/connect-code` · `GET /blocked` · `POST` `DELETE /:id/block` |
 | `/friends` | `GET /` · `GET /find` · `POST /requests` · `POST /requests/:id/accept` · `DELETE /requests/:id` · `DELETE /:userId` |
 | `/conversations` | `GET /` · `PATCH /:id/settings` · `GET` `POST /:id/messages` · `GET /:id/media` · `GET /:id/pins` · `PUT` `DELETE /:id/pins/:messageId` |

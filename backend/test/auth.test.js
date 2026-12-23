@@ -1,5 +1,6 @@
 import { after, before, describe, test } from "node:test";
 import assert from "node:assert/strict";
+import jwt from "jsonwebtoken";
 import { startTestServer } from "./helpers.js";
 
 describe("auth", () => {
@@ -75,6 +76,66 @@ describe("auth", () => {
   test("a WebSocket from another site is refused even with a valid cookie", async () => {
     const c = await server.client().register("rami");
     await assert.rejects(c.connect({ origin: "https://evil.example" }));
+  });
+
+  describe("a ticket for live events on another domain", () => {
+    const refused = { message: "UNAUTHORIZED" };
+    const ticketOf = async (c) => {
+      const { status, data } = await c.post("/auth/socket-ticket");
+      assert.equal(status, 200);
+      return data.ticket;
+    };
+
+    test("opens the connection of the person who asked for it, without a cookie", async () => {
+      const [a, b] = [await server.client().register("tariq"), await server.client().register("mona")];
+      // The old site left cookies on the API's domain. The ticket says who is signed in now.
+      const socket = await a.connect({ ticket: await ticketOf(a), cookie: b.cookie });
+      const heard = a.next("friend:request");
+      await b.post("/friends/requests", { connectCode: a.user.connectCode });
+      await heard;
+      assert.equal(socket.connected, true);
+    });
+
+    test("is given only to someone who is signed in, and never stored", async () => {
+      assert.equal((await server.client().post("/auth/socket-ticket")).status, 401);
+      const c = await server.client().register("wael");
+      assert.equal((await c.post("/auth/socket-ticket")).headers.get("cache-control"), "no-store");
+    });
+
+    test("is not a session, and a session is not a ticket", async () => {
+      const c = await server.client().register("samir");
+      const thief = server.client();
+      thief.cookie = `jwt=${await ticketOf(c)}`;
+      assert.equal((await thief.get("/auth/me")).status, 401);
+      await assert.rejects(c.connect({ ticket: c.cookie.slice("jwt=".length) }), refused);
+    });
+
+    test("stops working after a minute, or once sessions are renewed", async () => {
+      const c = await server.client().register("lina");
+      const ticket = await ticketOf(c);
+      const { iat, exp, ...claims } = jwt.decode(ticket);
+      assert.equal(exp - iat, 60);
+      const late = jwt.sign({ ...claims, iat: iat - 120, exp: iat - 60 }, process.env.JWT_SECRET);
+      await assert.rejects(c.connect({ ticket: late }), refused);
+      await c.post("/auth/logout-all");
+      await assert.rejects(c.connect({ ticket }), refused);
+    });
+
+    test("anything that is not a ticket is refused, even next to a valid cookie", async () => {
+      const c = await server.client().register("yara");
+      for (const ticket of ["", "nonsense", { $gt: "" }]) {
+        await assert.rejects(c.connect({ ticket, cookie: c.cookie }), refused);
+      }
+    });
+
+    test("does not outlive the session", async () => {
+      const c = await server.client().register("ziad");
+      const { userId, v } = jwt.decode(c.cookie.slice("jwt=".length));
+      c.cookie = `jwt=${jwt.sign({ userId, v }, process.env.JWT_SECRET, { expiresIn: 2 })}`;
+      const socket = await c.connect({ ticket: await ticketOf(c) });
+      const reason = await new Promise((resolve) => socket.once("disconnect", resolve));
+      assert.equal(reason, "io server disconnect");
+    });
   });
 
   test("profile and privacy can be edited; a new Connect ID replaces the old one", async () => {

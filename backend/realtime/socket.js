@@ -7,7 +7,7 @@ import { loadConversation } from "../services/conversationAccess.js";
 import { markRead, memberIds } from "../services/conversations.js";
 import { presence } from "../services/presence.js";
 import { presenceAudience } from "../services/relationships.js";
-import { resolveSession } from "../services/session.js";
+import { resolveSession, resolveTicket } from "../services/session.js";
 import { readSchema, typingSchema } from "../utils/schemas.js";
 import { attachCalls } from "./calls.js";
 import { emitTo, setServer, userRoom } from "./hub.js";
@@ -29,8 +29,12 @@ export function attachRealtime(httpServer) {
 
   io.use(async (socket, next) => {
     try {
-      const token = parseCookie(socket.handshake.headers.cookie ?? "").jwt;
-      const session = token ? await resolveSession(token) : null;
+      const { auth, headers } = socket.handshake;
+      // A ticket counts alone. The API's own domain may still hold a cookie of someone else.
+      const session =
+        auth.ticket === undefined
+          ? await resolveSession(parseCookie(headers.cookie ?? "").jwt)
+          : await resolveTicket(auth.ticket);
       if (!session) return next(new Error("UNAUTHORIZED"));
       socket.data.userId = String(session.user._id);
       socket.data.expiresAt = session.expiresAt;

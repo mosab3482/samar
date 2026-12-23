@@ -97,12 +97,14 @@ export class Client {
     return this;
   }
 
-  async connect({ origin = ORIGIN } = {}) {
+  /** With a ticket the browser sends no cookie, as when live events come from another domain. */
+  async connect({ origin = ORIGIN, ticket, cookie = ticket === undefined ? this.cookie : "" } = {}) {
     const socket = connect(this.url, {
       transports: ["websocket"],
       forceNew: true,
       reconnection: false,
-      extraHeaders: { cookie: this.cookie, origin },
+      auth: { ticket },
+      extraHeaders: { cookie, origin },
     });
     this.sockets.push(socket);
     await new Promise((resolve, reject) => {

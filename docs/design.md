@@ -71,6 +71,9 @@ last message once somebody deletes one for themselves or joins late.
 presence falls back to the sockets connected to this process and chat keeps working.
 
 **Sessions.** The JWT carries a version number. Changing the password or signing out everywhere raises it.
+When live events connect to another domain than the page, browsers may hold the cookie back. The page then asks for a
+ticket through its own domain and connects with it. A ticket lasts 60 seconds, opens a live connection and nothing else,
+and the connection still ends when the session does.
 
 **Cross-site requests.** Writes and WebSocket handshakes from an origin outside `CLIENT_ORIGIN` are refused.
 
