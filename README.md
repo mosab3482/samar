@@ -141,7 +141,7 @@ The sample people sign in as `layla`, `omar`, `nour`, `maya` and `sami`. Their p
 | `JWT_SECRET` | Signs the sessions. The server will not start in production with the example value. **Required** |
 | `REDIS_URI` | Redis connection. Without it, presence is kept in memory. |
 | `DEMO_MODE` | `true` adds the "Try it now" button |
-| `SMTP_URL`, `MAIL_FROM` | The mail server and the sender. With both, new accounts confirm their email and forgotten passwords can be replaced. Without them, signing up works at once. |
+| `SMTP_URL`, `MAIL_FROM` | The mail server and the address mails come from. The name shown is always the app's. With both, new accounts confirm their email and forgotten passwords can be replaced. Without them, signing up works at once. |
 | `STUN_URLS` | Tells browsers their public address for calls. Uses Cloudflare's public server unless you set another. |
 | `TURN_URLS`, `TURN_SECRET` | A relay for calls between networks that allow no direct path, such as coturn with `use-auth-secret`. A hosted service with a fixed login uses `TURN_USERNAME` and `TURN_PASSWORD` instead. |
 | `TRUST_PROXY` | Number of proxies in front of the server, so that limits count each visitor and not the proxy. Render has `3`, and a site on Vercel that passes `/api` on adds one. |

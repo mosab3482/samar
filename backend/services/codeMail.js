@@ -5,6 +5,7 @@ import { CODE_MINUTES } from "./emailCodes.js";
 const TEXT = {
   ar: {
     dir: "rtl",
+    name: "سمر",
     subject: (code) => `رمزك في سمر: ${code}`,
     signup: ["السهرة بانتظارك", "اكتب هذا الرمز في سمر لتأكيد بريدك:", "إن لم تطلبه فتجاهل هذه الرسالة، ولن يُنشأ أي حساب."],
     reset: ["مكانك محفوظ", "اكتب هذا الرمز في سمر لتختار كلمة مرور جديدة:", "إن لم تطلبه فتجاهل هذه الرسالة، وتبقى كلمة مرورك كما هي."],
@@ -12,6 +13,7 @@ const TEXT = {
   },
   en: {
     dir: "ltr",
+    name: "Samar",
     subject: (code) => `Your Samar code: ${code}`,
     signup: ["The evening is waiting", "Enter this code in Samar to confirm your email:", "If you didn't ask for it, ignore this message and no account will be made."],
     reset: ["We kept your place", "Enter this code in Samar to choose a new password:", "If you didn't ask for it, ignore this message and your password stays the same."],
@@ -33,14 +35,15 @@ const FONTS = "'Segoe UI',Tahoma,Roboto,Arial,sans-serif";
  * Mail programs drop most of CSS: what has to hold is in style attributes, and the style element only adds room.
  */
 export function codeMail({ code, purpose, lang, site }) {
-  const { dir, subject, limits, [purpose]: [title, intro, ignore] } = TEXT[lang];
+  const { dir, name, subject, limits, [purpose]: [title, intro, ignore] } = TEXT[lang];
   const { wall, lit, quiet } = WALL[purpose];
-  const picture = (name, height, alt) =>
-    `<img src="${site}/mail/${purpose}-${name}.jpg" width="600" height="${height}" alt="${alt}" style="display:block;width:100%;height:auto;border:0;color:#f5f9fd;font-family:${FONTS};font-size:28px;line-height:3;font-weight:700;text-align:center">`;
+  const picture = (part, height, alt) =>
+    `<img src="${site}/mail/${purpose}-${part}.jpg" width="600" height="${height}" alt="${alt}" style="display:block;width:100%;height:auto;border:0;color:#f5f9fd;font-family:${FONTS};font-size:28px;line-height:3;font-weight:700;text-align:center">`;
   const windows = [...code].map((digit) =>
     `<span class="w" style="margin:0 3px;padding:14px 11px 9px;background:${lit};color:#20160a;border-radius:26px 26px 4px 4px">${digit}</span>`);
 
   return {
+    name,
     subject: subject(code),
     text: [intro, code, limits, ignore].join("\n\n"),
     html: `<!doctype html>

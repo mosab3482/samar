@@ -51,8 +51,9 @@ export const env = {
   get smtpUrl() {
     return process.env.SMTP_URL;
   },
+  /** The address alone. A name in front of it is dropped, because the mails carry the name of the app. */
   get mailFrom() {
-    return process.env.MAIL_FROM;
+    return process.env.MAIL_FROM?.match(/<([^<>]*)>\s*$/)?.[1] ?? process.env.MAIL_FROM;
   },
   /** With mail, new accounts confirm their address and forgotten passwords can be replaced. */
   get mailOn() {

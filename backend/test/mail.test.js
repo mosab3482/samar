@@ -24,7 +24,7 @@ describe("codes by email", () => {
   before(async () => {
     mailbox = await openMailbox();
     server = await startTestServer({
-      name: "mail", env: { SMTP_URL: mailbox.url, MAIL_FROM: "Samar <hello@samar.example>", DEMO_MODE: "true" },
+      name: "mail", env: { SMTP_URL: mailbox.url, MAIL_FROM: "Another project <hello@samar.example>", DEMO_MODE: "true" },
     });
   });
   after(async () => {
@@ -168,10 +168,29 @@ describe("codes by email", () => {
     assert.doesNotMatch(mail.raw, /evil|money|spammer(?!@)/);
   });
 
+  test("the sender is always called Samar, whatever name the setting has", async () => {
+    await signUp("named");
+    await mailbox.code("named@example.com");
+    assert.equal(mailbox.to("named@example.com")[0].from, "Samar <hello@samar.example>");
+  });
+
+  test("the setting may be the address alone", async () => {
+    const before = process.env.MAIL_FROM;
+    process.env.MAIL_FROM = "hello@samar.example";
+    try {
+      await mailCode({ to: "bare@example.com", code: "123456", purpose: "signup", lang: "en" });
+      assert.equal(mailbox.to("bare@example.com")[0].from, "Samar <hello@samar.example>");
+    } finally {
+      process.env.MAIL_FROM = before;
+    }
+  });
+
   test("the mail speaks the language of the page", async () => {
     await signUp("arabic", { lang: "ar" });
     await mailbox.code("arabic@example.com");
-    assert.match(mailbox.to("arabic@example.com")[0].subject, /سمر/);
+    const [{ subject, from }] = mailbox.to("arabic@example.com");
+    assert.match(subject, /سمر/);
+    assert.equal(from, "سمر <hello@samar.example>");
   });
 
   test("when the mail cannot be sent, the person is told", async () => {
