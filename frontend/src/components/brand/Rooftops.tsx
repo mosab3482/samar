@@ -77,8 +77,16 @@ const Person = ({ x, y, fill, flip = false }: { x: number; y: number; fill: stri
   </g>
 );
 
+interface Props {
+  className?: string;
+  time?: Time;
+  lamps?: boolean;
+  /** One friend is not there yet, and a cushion keeps their place. */
+  placeKept?: boolean;
+}
+
 /** Roofs, with friends sitting under a string of lamps until dawn. Decorative: the caller names the scene. */
-export function Rooftops({ className, time = "night", lamps: strung = true }: { className?: string; time?: Time; lamps?: boolean }) {
+export function Rooftops({ className, time = "night", lamps: strung = true, placeKept = false }: Props) {
   const tone = TIMES[time];
   const roof = BASE - 165;
   const lamps = [0, 1, 2, 3, 4, 5, 6].map((i) => {
@@ -110,7 +118,9 @@ export function Rooftops({ className, time = "night", lamps: strung = true }: { 
       <path fill={tone.dim} d={`M${430} ${roof}l4 -13h42l4 13Z`} />
       {tone.people && (
         <>
-          <Person x={398} y={roof} fill={tone.people} />
+          {placeKept
+            ? <rect x="380" y={roof - 9} width="34" height="9" rx="4.5" fill={tone.lit} />
+            : <Person x={398} y={roof} fill={tone.people} />}
           <Person x={512} y={roof} fill={tone.people} flip />
           <Person x={544} y={roof} fill={tone.people} flip />
         </>

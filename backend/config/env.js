@@ -8,6 +8,10 @@ export const env = {
   get allowedOrigins() {
     return list(process.env.CLIENT_ORIGIN).map((origin) => origin.replace(/\/$/, ""));
   },
+  /** Where people open the app. Mails take their pictures from here. */
+  get siteUrl() {
+    return this.allowedOrigins[0];
+  },
   get jwtSecret() {
     return process.env.JWT_SECRET;
   },

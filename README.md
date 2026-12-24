@@ -136,7 +136,7 @@ The sample people sign in as `layla`, `omar`, `nour`, `maya` and `sami`. Their p
 
 | `backend/.env` | |
 |---|---|
-| `CLIENT_ORIGIN` | Where the site runs. Several addresses are separated by commas. **Required** |
+| `CLIENT_ORIGIN` | Where the site runs. Several addresses are separated by commas. Mails take their pictures from the first. **Required** |
 | `MONGO_URL` | MongoDB connection. **Required** |
 | `JWT_SECRET` | Signs the sessions. The server will not start in production with the example value. **Required** |
 | `REDIS_URI` | Redis connection. Without it, presence is kept in memory. |
@@ -227,6 +227,7 @@ frontend/src/
   queries/       everything that talks to the API
   realtime/      applies live events to what is on screen, and runs calls
   i18n/  lib/  stores/
+frontend/scripts/  `npm run mail-art` draws the pictures in the mails from the site's own roofs
 docs/design.md   decisions and the reasons for them
 ```
 

@@ -1,12 +1,21 @@
+import { existsSync } from "node:fs";
 import { after, before, describe, test } from "node:test";
 import assert from "node:assert/strict";
 import EmailCode from "../models/EmailCode.js";
 import User from "../models/User.js";
+import { codeMail } from "../services/codeMail.js";
 import { mailCode } from "../services/mail.js";
 import { startTestServer } from "./helpers.js";
 import { openMailbox } from "./mailbox.js";
 
 const wrong = (code) => String((Number(code) + 1) % 1_000_000).padStart(6, "0");
+/** The parts of a mail as they are read, whichever way they were packed. */
+const decoded = (raw) =>
+  raw.split(/\r\n--[^\r\n]*\r\n/).map((part) => {
+    const body = part.slice(part.indexOf("\r\n\r\n") + 4);
+    if (/transfer-encoding: base64/i.test(part)) return Buffer.from(body, "base64").toString();
+    return body.replace(/=\r\n/g, "").replace(/=([\dA-F]{2})/g, (_, hex) => String.fromCharCode(parseInt(hex, 16)));
+  }).join("\n");
 const answer = ({ status, data }) => [status, data.code];
 
 describe("codes by email", () => {
@@ -277,6 +286,67 @@ describe("codes by email", () => {
     assert.equal((await c.post("/auth/register/verify", { id: { $gt: "" }, code: "123456" })).status, 400);
     assert.equal((await c.post("/auth/password/reset", { id: "x", code: { $gt: "" }, newPassword: "another-horse" })).status, 400);
     assert.equal((await c.post("/auth/password/forgot", { identifier: { $gt: "" } })).status, 400);
+  });
+});
+
+describe("how a code mail looks", () => {
+  const site = "https://samar.example";
+  const all = ["signup", "reset"].flatMap((purpose) => ["ar", "en"].map((lang) => ({ purpose, lang })));
+  const look = (kind) => codeMail({ code: "048213", site, ...kind });
+  const pictures = (html) => [...html.matchAll(/<img[^>]*>/g)].map(([tag]) => ({
+    src: tag.match(/src="([^"]*)"/)[1], alt: tag.match(/alt="([^"]*)"/)?.[1],
+  }));
+
+  test("the pictures come from the site and exist", () => {
+    for (const kind of all) {
+      const found = pictures(look(kind).html);
+      assert.equal(found.length, 2);
+      for (const { src } of found) {
+        assert.ok(src.startsWith(`${site}/mail/`), src);
+        assert.ok(existsSync(new URL(`../../frontend/public${src.slice(site.length)}`, import.meta.url)), src);
+      }
+    }
+  });
+
+  test("each purpose and language has its own scene, and says it in words when pictures are blocked", () => {
+    const scenes = all.map((kind) => pictures(look(kind).html)[0]);
+    assert.equal(new Set(scenes.map(({ src }) => src)).size, 4);
+    assert.equal(new Set(scenes.map(({ alt }) => alt)).size, 4);
+    assert.ok(scenes.every(({ alt }) => alt));
+  });
+
+  test("the six windows still copy as one code", () => {
+    for (const kind of all) {
+      const { html } = look(kind);
+      assert.equal((html.match(/class="w"/g) ?? []).length, 6);
+      assert.match(html.replace(/<[^>]*>/g, ""), /(?<!\d)048213(?!\d)/);
+    }
+  });
+
+  test("it says the same with and without the design", () => {
+    for (const kind of all) {
+      const { text, html } = look(kind);
+      const plain = html.replace(/<[^>]*>/g, "");
+      for (const line of text.split("\n\n")) assert.ok(plain.includes(line), line);
+    }
+  });
+
+  test("there is nothing to click, so a link in a mail like this is never ours", () => {
+    for (const kind of all) assert.doesNotMatch(look(kind).html, /<a\b|<form|<script/i);
+  });
+
+  test("the scene that is sent is the one for the page's language", async () => {
+    const mailbox = await openMailbox();
+    const before = { SMTP_URL: process.env.SMTP_URL, MAIL_FROM: process.env.MAIL_FROM, CLIENT_ORIGIN: process.env.CLIENT_ORIGIN };
+    Object.assign(process.env, { SMTP_URL: mailbox.url, MAIL_FROM: "Samar <hello@samar.example>", CLIENT_ORIGIN: `${site}/,https://other.example` });
+    try {
+      await mailCode({ to: "seen@example.com", code: "048213", purpose: "reset", lang: "ar" });
+      const [{ raw }] = mailbox.to("seen@example.com");
+      assert.match(decoded(raw), /https:\/\/samar\.example\/mail\/reset-ar\.jpg/);
+    } finally {
+      for (const [key, value] of Object.entries(before)) value === undefined ? delete process.env[key] : (process.env[key] = value);
+      await mailbox.close();
+    }
   });
 });
 

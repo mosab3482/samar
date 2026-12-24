@@ -104,6 +104,12 @@ the same layout and not a second one.
 The introduction is one night on a city roof, from dusk to dawn. The two phones stand among the houses, and a string of
 lamps carries each message between them. The same roofs appear wherever a screen would otherwise be empty.
 
+The mails with codes are the same evening. A picture of the roofs ends in the wall of a house, the mail goes on in the colour
+of that wall, and the code stands in six lit windows. Signing up shows dusk with friends waiting. A forgotten password
+shows night, with a cushion keeping your place. The windows are inline text, so one double-click still copies the whole code.
+Titles are part of the picture, because mail programs drop web fonts, and appear as words when pictures are blocked.
+There is nothing to click, so a link in such a mail is never ours.
+
 **Direction of text.** A message starts from the side of the script most of its words are in, not of its first letter. An
 Arabic sentence often opens with a Latin name. Names inside sentences are isolated with `<bdi>`, and shortened text
 loses its end in its own language, never its beginning.
