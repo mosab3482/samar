@@ -21,11 +21,10 @@ function mailer() {
 }
 
 export async function mailCode({ to, code, purpose, lang }) {
-  const { name, ...content } = codeMail({ code, purpose, lang, site: env.siteUrl });
   const mail = {
-    from: { name, address: env.mailFrom },
+    from: { name: "Samar", address: env.mailFrom },
     to: { name: "", address: to }, // as an object it is one address, whatever it contains
-    ...content,
+    ...codeMail({ code, purpose, lang, site: env.siteUrl }),
   };
   try {
     await mailer().sendMail(mail);

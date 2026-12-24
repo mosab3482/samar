@@ -190,7 +190,7 @@ describe("codes by email", () => {
     await mailbox.code("arabic@example.com");
     const [{ subject, from }] = mailbox.to("arabic@example.com");
     assert.match(subject, /سمر/);
-    assert.equal(from, "سمر <hello@samar.example>");
+    assert.equal(from, "Samar <hello@samar.example>"); // the name is the same in every language
   });
 
   test("when the mail cannot be sent, the person is told", async () => {
